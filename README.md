@@ -1,6 +1,6 @@
 # ebpf-observability-samples
 
-Runnable reference samples for **kernel-level observability and security with eBPF** —
+Reference samples for **kernel-level observability and security with eBPF** —
 ad hoc tracing with bpftrace, runtime enforcement with Tetragon, and identity-aware network
 policy with Cilium. No sidecars in the data path.
 
@@ -8,8 +8,8 @@ Companion to the article: **[eBPF in Production: Kernel-Level Observability and
 Security](https://vkafed.com/ebpf-in-production-kernel-level-observability-and-security/)**
 by [Val Kafedzhy](https://vkafed.com).
 
-> This is **reference material**. Everything here runs as-is on a suitable kernel, but the
-> policies are deliberately small and single-purpose so you can read them. Adapt the paths,
+> This is **reference material**. The samples need a suitable kernel and, for the policies,
+> Cilium or Tetragon. The policies are deliberately small and single-purpose so you can read them. Adapt the paths,
 > labels, and CIDRs to your environment, and test in a lab before anything touches production.
 > eBPF programs run in kernel space — treat loading them as the privileged operation it is.
 
@@ -17,9 +17,9 @@ by [Val Kafedzhy](https://vkafed.com).
 
 Attach eBPF programs directly to kernel hook points on every node, and let a single node
 agent per concern do the userspace coordination — Cilium for networking, Tetragon for runtime
-security. Policy and identity live in BPF maps the kernel reads on every packet or syscall;
-the agent updates those maps live, so a policy change propagates in milliseconds instead of a
-rolling proxy restart. No per-pod proxy anywhere.
+security. Policy and identity live in BPF maps the kernel reads when they handle a packet or a syscall;
+the agent updates those maps live, so a policy change doesn't need a rolling proxy restart.
+There is no per-pod proxy.
 
 ```
    Pods/processes (no sidecar proxy in the data path)
@@ -46,12 +46,12 @@ rolling proxy restart. No per-pod proxy anywhere.
 
 | Path | What it is |
 |---|---|
-| `bpftrace/tcp-retransmits-by-comm.bt` | The article's one-liner as a script: count TCP retransmissions per process, live, with no agent and no app changes. Fastest way to find which service is actually retransmitting during an incident. |
+| `bpftrace/tcp-retransmits-by-comm.bt` | The article's one-liner as a script: count TCP retransmissions by the process on the CPU, live, with no agent and no app changes. A quick hint that a node is retransmitting; `comm` is often not the socket owner. |
 | `bpftrace/runqueue-latency.bt` | Complementary scheduler-latency histogram (time a task waits runnable-but-not-running) — the signal that separates "the network is slow" from "the box is oversubscribed." |
-| `tetragon/block-shadow-read.yaml` | The article's `TracingPolicy`: hooks the LSM function `security_file_permission` and `SIGKILL`s any process that touches `/etc/shadow`, regardless of syscall. Enforcement, not an after-the-fact alert. |
+| `tetragon/block-shadow-read.yaml` | The article's `TracingPolicy`: hooks the LSM function `security_file_permission` and `SIGKILL`s a process that reads or writes `/etc/shadow`. Memory-mapped access and denying the operation itself need more (see the comments). |
 | `tetragon/audit-network-egress.yaml` | Observe-only companion: records outbound `tcp_connect` calls with process context. Start here (audit) before you switch anything to `Sigkill`. |
 | `cilium/l3l4-default-deny.yaml` | A `CiliumNetworkPolicy` that flips a namespace to default-deny and then allows only what's declared — the baseline every Zero Trust east-west story starts from. |
-| `cilium/l7-http-visibility.yaml` | Identity-aware L7 policy: allow a client identity to reach only specific HTTP methods/paths on a service, enforced in-kernel by identity rather than IP. |
+| `cilium/l7-http-visibility.yaml` | Identity-aware L7 policy: allow a client identity to reach only specific HTTP methods/paths on a service, enforced by identity through Cilium's per-node proxy. Replaces the backend policy in `l3l4-default-deny.yaml`. |
 | `scripts/check-btf-core-support.sh` | Pre-flight for CO-RE: confirms `/sys/kernel/btf/vmlinux` exists and reports kernel/BTF/JIT status on the host you actually run it on. |
 | `scripts/check-xdp-mode.sh` | Reports whether each NIC can run **native** XDP (in the driver) or only **generic** XDP (later in the stack) — an order-of-magnitude difference you want to know before you benchmark. |
 
