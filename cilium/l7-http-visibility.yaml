@@ -5,12 +5,13 @@
 # Anything else on the port (a stray DELETE, an unexpected path) is dropped.
 #
 # Cilium enforces L7 through its per-node proxy, not a per-pod sidecar — so you
-# get method/path policy without injecting a proxy into every pod. Requires the
-# port to also be permitted at L3/L4 (see l3l4-default-deny.yaml).
+# get method/path policy without injecting a proxy into every pod. It has
+# the same name as the backend policy in l3l4-default-deny.yaml and replaces it,
+# because an L4-only allow on the same port would also allow any HTTP request.
 apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
 metadata:
-  name: "backend-l7-http"
+  name: "backend-ingress-allow"
   namespace: demo
 spec:
   endpointSelector:

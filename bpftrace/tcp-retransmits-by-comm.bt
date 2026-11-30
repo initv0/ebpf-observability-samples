@@ -2,13 +2,14 @@
 /*
  * tcp-retransmits-by-comm.bt
  *
- * Count TCP retransmissions per process command, printed every 10 seconds.
- * During an incident this is the fastest way to answer "which service is
- * actually seeing retransmits right now" — no log shipping, no dashboards,
- * no sidecar to inspect, and nothing deployed to the application.
+ * Count TCP retransmissions by the process on the CPU, printed every 10 seconds.
+ * Timer-based retransmits run in kernel context, so comm is often not the process
+ * that owns the socket. Use the total as a quick hint that a node is
+ * retransmitting; to find the connection, print its addresses and ports, as
+ * tcpretrans.bt does.
  *
  * Attaches a kprobe to tcp_retransmit_skb (the kernel function invoked on
- * every TCP retransmission) and aggregates a count per process name (comm)
+ * TCP retransmission) and aggregates a count per process name (comm)
  * in a BPF map, in-kernel, before anything crosses into userspace.
  *
  *   Usage: sudo bpftrace bpftrace/tcp-retransmits-by-comm.bt
